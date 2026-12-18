@@ -116,6 +116,7 @@ The adapter understands also 'sendTo' commands.
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (GermanBluefox) Fixed temperature decoding of RM4 devices with HTS2 sensor (#309)
 - (copilot) Adapter requires node.js >= 22.19.0 now
 - (copilot) Adapter requires node.js >= 22 now
 - (copilot) Adapter requires admin >= 7.7.22 now

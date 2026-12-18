@@ -1273,8 +1273,8 @@ class RM4 extends RM {
   }
   async getVal() {
     const ret = this._val;
-    const res = await this._readSensor(0x24, 4, 10.0);
-    if (res !== undefined) ret.temperature = res;
+    const res = await this._readSensor(0x24, 4, 100.0);
+    if (res !== undefined) ret.temperature = Math.round(res * 100) / 100;
     return ret;
   }
   async getHumidity() {
@@ -1301,8 +1301,8 @@ class RM4P extends RMP {
   }
   async getVal() {
     const ret = this._val;
-    const res = await this._readSensor(0x24, 4, 10.0);
-    if (res !== undefined) ret.temperature = res;
+    const res = await this._readSensor(0x24, 4, 100.0);
+    if (res !== undefined) ret.temperature = Math.round(res * 100) / 100;
     return ret;
   }
   async getHumidity() {
