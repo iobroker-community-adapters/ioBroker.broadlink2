@@ -24,6 +24,7 @@ const scanList = {},
 	learnIr = '',
 	learnName = '._Learn',
 	sendName = '._SendCode',
+	learnStatusName = '._learnStatus',
 	sceneName = '_SendScene',
 	scenesName = 'Scenes',
 	statesName = 'States',
@@ -94,7 +95,7 @@ A.stateChange = async function (id, state) {
 
 		async function learnMsg(text) {
 			A.I(text);
-			await A.makeState(name, text, true);
+			await A.makeState(name + learnStatusName, text, true);
 		}
 
 		thisDevice = scanList[name];
@@ -107,7 +108,7 @@ A.stateChange = async function (id, state) {
 
 		// await A.makeState(name, thisDevice.learning = true, true);
 		const l = type === learnRf && thisDevice.learnRf ? await thisDevice.learnRf(learnMsg) : await thisDevice.learn(learnMsg);
-		await A.makeState(name, "", true);
+		await A.makeState(name + learnStatusName, "", true);
 		// A.I(`Stop learning ${type} for ${name}!`);
 		if (l.data) try {
 			const hex = l.data;
@@ -516,6 +517,39 @@ function findName(name) {
 	return null;
 }
 
+// The root of RM devices is a device object and not a state, objects of older versions are converted
+async function ensureRmDevice(device) {
+	const id = device.name;
+	try {
+		const obj = await A.getObject(id);
+		if (!obj || obj.type !== 'device') {
+			// setObject and not extendObject, otherwise the old state attributes would stay in common
+			await A.setObject(id, {
+				type: 'device',
+				common: {
+					name: obj && obj.common && obj.common.name || id
+				},
+				native: Object.assign({}, obj && obj.native, {
+					host: device.host
+				})
+			});
+			if (obj && obj.type === 'state') {
+				await A.adapter.delStateAsync(id).catch(A.nop);
+				delete A.states[A.ain + id];
+			}
+			return;
+		}
+		const host = obj.native && obj.native.host || {};
+		if (Object.keys(device.host).some(k => !A.equal(host[k], device.host[k])))
+			await A.extendObject(id, {
+				native: {
+					host: device.host
+				}
+			});
+	} catch (e) {
+		A.Wf('Cannot create device object %s: %O', id, e);
+	}
+}
 
 async function createStatesDevice(device) {
 
@@ -541,6 +575,8 @@ async function createStatesDevice(device) {
 		}];
 	}
 	let x = device.name;
+	if (device.typ === 'RM')
+		await ensureRmDevice(device);
 	await A.makeState({
 		id: x + reachName,
 		write: false,
@@ -619,6 +655,7 @@ async function createStatesDevice(device) {
 			device.ltemp = undefined;
 			device.update = async (val) => {
 				//							A.If('Should update %s with %O', device.host.name, val);
+				await ensureRmDevice(device);
 				await updateValues(device, val, [{
 					id: tempName,
 					role: "temperature",
@@ -637,13 +674,10 @@ async function createStatesDevice(device) {
 					type: typeof 1.1
 				}]);
 				await A.makeState({
-					id: x,
-					role: "value",
-					write: true,
-					type: typeof "",
-					native: {
-						host: device.host
-					}
+					id: x + learnStatusName,
+					role: "text",
+					write: false,
+					type: typeof ''
 				}, "", true);
 				await A.makeState({
 					id: x + learnName + learnIr,
@@ -1072,7 +1106,8 @@ async function main() {
 			let iname = dev.name;
 			let oobj, iobj;
 			oobj = await A.getObject(oname).catch(A.nop);
-			iobj = await A.getObject(iname).catch(A.nop);
+			// use the objects read at start, because the root of a RM device was already created when it was found
+			iobj = A.objects[A.ain + iname];
 
 			if (oname != iname) {
 				if (oobj && iobj) {
@@ -1082,6 +1117,9 @@ async function main() {
 					A.If('Should rename %s to %s!', oname, iname);
 					for (const item of Object.entries(A.objects)) {
 						const [on, ob] = item;
+						// do not delete objects of other devices
+						if (ob._id !== A.ain + oname && !ob._id.startsWith(A.ain + oname + '.'))
+							continue;
 						if (ob._id.startsWith(A.ain + oname + '.') && ob.native && ob.native.code) {
 							let ns = Object.assign({}, ob.common);
 							ns.name = renId(ns.name, oname, iname);
@@ -1100,7 +1138,7 @@ async function main() {
 		for (const dev of A.obToArray(A.objects).filter(x => x._id.startsWith(A.ain) && x.native && x.native.host)) {
 			//		.then(() => A.seriesOf(A.obToArray(A.objects).filter(x => x._id.startsWith(A.ain) && x.native && x.native.host), dev => {
 			let id = dev.native.host.name; // dev._id.slice(A.ain.length);
-			if (id && !findName(id) && !scanList[id] && dev._id === A.ain + dev.common.name && dev.common.name.indexOf('.') < 0) {
+			if (id && !findName(id) && !scanList[id] && (dev.type === 'device' || dev._id === A.ain + dev.common.name && dev.common.name.indexOf('.') < 0)) {
 				//			!id.endsWith(learnName + learnRf) && !id.endsWith(learnName + learnIr)) {
 				//				A.If('found %s', id);
 				let device = {

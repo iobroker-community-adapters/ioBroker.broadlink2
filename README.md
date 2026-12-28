@@ -116,6 +116,8 @@ The adapter understands also 'sendTo' commands.
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (GermanBluefox) **BREAKING**: `CODE_...` must be written to `<device>._SendCode` and no longer to the ID of the RM device itself (#622)
+* (GermanBluefox) RM devices are created as `device` objects now, the learning messages are in `<device>._learnStatus` (#622)
 - (copilot) Adapter requires node.js >= 22.19.0 now
 - (copilot) Adapter requires node.js >= 22 now
 - (copilot) Adapter requires admin >= 7.7.22 now
